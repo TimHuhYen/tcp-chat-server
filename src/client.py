@@ -31,7 +31,7 @@ thread.start()
 
 while True:
     msg = input()
-
+ 
     if msg.lower() == "quit":
         break
 

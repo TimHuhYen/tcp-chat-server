@@ -10,7 +10,7 @@ server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 server.bind((HOST, PORT))
 server.listen()
 
-clients = []
+clients = {}
 
 print(f"Server listening on port {HOST}:{PORT}")
 
@@ -21,7 +21,8 @@ def broadcast(message, sender):
             client.send(message)
 
 def handle_client(conn, addr):
-    print(f"{addr} connected")
+
+    username = clients[conn]
 
     while True:
         try:
@@ -30,22 +31,28 @@ def handle_client(conn, addr):
             if not message:
                 break
 
-            print(f"{addr}: {message.decode()}")
+            print(f"{username}: {message.decode()}")
 
-            broadcast(message, conn)
+            broadcast(f"{username}: {message.decode()}".encode(), conn)
 
         except:
             break
 
-    print(f"{addr} disconnected")
+    print(f"{username} disconnected")
 
-    clients.remove(conn)
+    del clients[conn]
     conn.close()
 
 while True:
     conn, addr = server.accept()
+    
+    conn.send("Enter username: ".encode())
 
-    clients.append(conn)
+    username = conn.recv(1024).decode().strip()
+
+    clients[conn] = username
+
+    print(f"{username} connected from {addr}")
 
     thread = threading.Thread(target=handle_client, args=(conn, addr))
     thread.start()
