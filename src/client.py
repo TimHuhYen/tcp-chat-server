@@ -1,4 +1,5 @@
 import socket
+import threading
 
 HOST = input("Host: ")
 PORT = int(input("Port: "))
@@ -6,8 +7,20 @@ PORT = int(input("Port: "))
 client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 client.connect((HOST, PORT))
 
+print("Connected to server")
+
+def receive_messages():
+    while True:
+        try:
+            message = client.recv(1024)
+        except:
+            break
+
+thread = threading.Thread(target=receive_messages)
+thread.start()
+
 while True:
-    msg = input("Message: ")
+    msg = input()
 
     if msg.lower() == "quit":
         break
