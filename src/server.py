@@ -7,21 +7,34 @@ PORT = 5555
 # IPv4 and TCP sock
 server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+
 server.bind((HOST, PORT))
 server.listen()
 
-clients = {}
 
-print(f"Server listening on port {HOST}:{PORT}")
+print(f"Server lisetning on {HOST}:{PORT}")
 
+clients = {} # socket : username
 
-def broadcast(message, sender):
+def broadcast(message, sender=None):
     for client in clients:
         if client != sender:
             client.send(message)
 
-def handle_client(conn, addr):
 
+def remove_client(conn):
+    username = clients[conn]
+
+    print(f"{username} disconnected")
+
+    del clients[conn]
+
+    broadcast(f"{username} left the chat\n".encode())
+
+    conn.close()
+
+
+def handle_client(conn, addr):
     username = clients[conn]
 
     while True:
@@ -31,17 +44,16 @@ def handle_client(conn, addr):
             if not message:
                 break
 
-            print(f"{username}: {message.decode()}")
+            formatted = f"{username}: {message.decode()}".encode()
+            print(formatted.decode())
 
             broadcast(f"{username}: {message.decode()}".encode(), conn)
 
         except:
             break
 
-    print(f"{username} disconnected")
+    remove_client(conn)
 
-    del clients[conn]
-    conn.close()
 
 while True:
     conn, addr = server.accept()
@@ -53,6 +65,8 @@ while True:
     clients[conn] = username
 
     print(f"{username} connected from {addr}")
+
+    broadcast(f"{username} joined the chat\n".encode())
 
     thread = threading.Thread(target=handle_client, args=(conn, addr))
     thread.start()

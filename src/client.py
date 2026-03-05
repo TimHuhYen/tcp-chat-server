@@ -24,8 +24,7 @@ def receive_messages():
 
 
 
-thread = threading.Thread(target=receive_messages)
-thread.start()
+thread = threading.Thread(target=receive_messages).start()
 
 
 
