@@ -54,7 +54,7 @@ def handle_client(conn, addr):
 
         print(f"{username} connected from {addr}")
 
-        broadcast(F"{username} joined the chat\n".encode())\
+        broadcast(F"{username} joined the chat\n".encode())
         
         while True:
             message = conn.recv(1024)
@@ -62,8 +62,14 @@ def handle_client(conn, addr):
             if not message:
                 break
 
+            msg = message.decode().strip()
+
+            if msg.startswith("/w "):
+                handle_whisper(conn, msg)
+                continue
+
             formatted = f"{username}: {message.decode()}".encode()
-            print(formatted, conn)
+            print(formatted.decode())
 
             broadcast(formatted, conn)
         
@@ -71,6 +77,36 @@ def handle_client(conn, addr):
         print(F"Error with {addr}: {e}")
 
     remove_client(conn)
+
+
+def handle_whisper(sender_conn, msg):
+    parts = msg.split(" ", 2)
+
+    if len(parts) < 3:
+        sender_conn.send("Usage: /w username message\n".encode())
+        return
+    
+    target_username = parts[1]
+    whisper_msg = parts[2]
+
+    target_conn = None
+    with clients_lock:
+        for conn, username in clients.items():
+            if username == target_username:
+                target_conn = conn
+                break
+
+    if target_conn:
+        sender_username = clients[sender_conn]
+
+        target_conn.send(
+            f"[WHISPER] {sender_username}: {whisper_msg}\n".encode()
+        )
+
+    else:
+        sender_conn.send(
+            f"User '{target_username}' not found\n".encode()
+        )
 
 
 while True:
