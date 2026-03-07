@@ -62,11 +62,24 @@ def handle_client(conn, addr):
             if not message:
                 break
 
+
             msg = message.decode().strip()
 
             if msg.startswith("/w "):
                 handle_whisper(conn, msg)
                 continue
+
+            if msg == "/list":
+                handle_list(conn)
+                continue
+
+            if msg.startswith("/nick "):
+                username = handle_nick(conn, msg, username)
+            
+            if msg == "/help":
+                handle_help(conn)
+                continue
+
 
             formatted = f"{username}: {message.decode()}".encode()
             print(formatted.decode())
@@ -107,6 +120,49 @@ def handle_whisper(sender_conn, msg):
         sender_conn.send(
             f"User '{target_username}' not found\n".encode()
         )
+
+
+# impleemnt /list /nick /help 
+def handle_list(conn):
+    with clients_lock:
+        usernames = list(clients.values())
+
+    user_list = "\n".join(usernames)
+    message = f"Connected users:\n{user_list}\n"
+
+    conn.send(message.encode())
+
+def handle_help(conn):
+    help_test = (
+        "\nAvailable commands:\n"
+        "/w [username] [message]    -> send private message\n"
+        "/list                      -> list connected users\n" 
+        "/nick [new_name]           -> change your username\n"
+        "/help                      -> show this help\n\n"
+    )
+
+    conn.send(help_test.encode())
+
+
+def handle_nick(conn, msg, current_username):
+    parts = msg.split(" ", 1)
+
+    if len(parts) < 2:
+        conn.send("Usage: /nick [new_name]\n".encode())
+        return current_username
+
+    new_username = parts[1].strip()
+
+    with clients_lock:
+        if new_username in clients.values():
+            conn.send("Username already taken\n".encode())
+            return current_username
+
+        clients[conn] = new_username
+    
+    broadcast(f"{current_username} changed name to {new_username}\n".encode())
+
+    return new_username
 
 
 while True:
