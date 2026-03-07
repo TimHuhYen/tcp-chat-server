@@ -11,46 +11,64 @@ server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 server.bind((HOST, PORT))
 server.listen()
 
-
 print(f"Server lisetning on {HOST}:{PORT}")
 
+clients_lock = threading.Lock()
 clients = {} # socket : username
 
 def broadcast(message, sender=None):
-    for client in clients:
-        if client != sender:
-            client.send(message)
+    with clients_lock:
+        for client in clients:
+            if client != sender:
+                try:
+                    client.send(message)
+                except:
+                    pass
 
 
 def remove_client(conn):
-    username = clients[conn]
+    with clients_lock:
+        username = clients.get(conn)
 
-    print(f"{username} disconnected")
+        if username:
+            del clients[conn]
 
-    del clients[conn]
-
-    broadcast(f"{username} left the chat\n".encode())
+    if username:
+        print(f"{username} disconnected")
+        broadcast(F"{username} left the chat\n".encode())
 
     conn.close()
 
 
 def handle_client(conn, addr):
-    username = clients[conn]
+    try:
+        conn.send("Enter username: ".encode())
+        username = conn.recv(1024).decode().strip()
 
-    while True:
-        try:
+        if not username:
+            conn.close()
+            return
+        
+        with clients_lock:
+            clients[conn] = username
+
+        print(f"{username} connected from {addr}")
+
+        broadcast(F"{username} joined the chat\n".encode())\
+        
+        while True:
             message = conn.recv(1024)
 
             if not message:
                 break
 
             formatted = f"{username}: {message.decode()}".encode()
-            print(formatted.decode())
+            print(formatted, conn)
 
-            broadcast(f"{username}: {message.decode()}".encode(), conn)
-
-        except:
-            break
+            broadcast(formatted, conn)
+        
+    except Exception as e:
+        print(F"Error with {addr}: {e}")
 
     remove_client(conn)
 
@@ -58,15 +76,5 @@ def handle_client(conn, addr):
 while True:
     conn, addr = server.accept()
     
-    conn.send("Enter username: ".encode())
-
-    username = conn.recv(1024).decode().strip()
-
-    clients[conn] = username
-
-    print(f"{username} connected from {addr}")
-
-    broadcast(f"{username} joined the chat\n".encode())
-
     thread = threading.Thread(target=handle_client, args=(conn, addr))
     thread.start()
